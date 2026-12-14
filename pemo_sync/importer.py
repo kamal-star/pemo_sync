@@ -115,6 +115,7 @@ def fetch_into(name):
                 notes.append(f"{txn_id}: {amount_note}")
             for row in build_rows(txn, doc.company, company_currency):
                 row.pop("pemo_vat_rate", None)
+                row.pop("pemo_project", None)
                 row["receipt_attachment"] = receipt_urls[0] if receipt_urls else None
                 row["receipt_files"] = "\n".join(receipt_urls)
                 doc.append("transactions", row)
@@ -226,7 +227,9 @@ def _row(base, acc, amount, company):
         }
     )
     row["expense_account"] = find_account(company, coa.get("code"), coa.get("value"))
-    row["project"] = find_project((acc.get("project") or {}).get("code"), (acc.get("project") or {}).get("value"))
+    pemo_project = acc.get("project") or {}
+    row["pemo_project"] = (pemo_project.get("code") or pemo_project.get("value") or "").strip()
+    row["project"] = find_project(pemo_project.get("code"), pemo_project.get("value"))
     row["vat_applicable"] = vat_applicable_from_code(row["pemo_vat_code"])
     rate, vat_account = vat_details_from_code(company, row["pemo_vat_code"])
     if vat_account:
@@ -310,11 +313,22 @@ def find_account(company, code, value):
 
 
 def find_project(code, value):
-    for candidate in (code, value):
+    """Pemo's Project field -> ERPNext Project name.
+
+    Designsmith's Pemo sends value "PROJ-0074 - BD26- Avida Residence" (ID,
+    then title) with code "PROJ-0074"; older records had only the value. So
+    try the code, the value, the ID before the first " - ", then the title.
+    """
+    code, value = (code or "").strip(), (value or "").strip()
+    head = value.split(" - ", 1)[0].strip() if " - " in value else ""
+    for candidate in (code, value, head):
         if candidate and frappe.db.exists("Project", candidate):
             return candidate
-    if value:
-        return frappe.db.get_value("Project", {"project_name": value})
+    for title in (value, value.split(" - ", 1)[1].strip() if " - " in value else ""):
+        if title:
+            name = frappe.db.get_value("Project", {"project_name": title})
+            if name:
+                return name
     return None
 
 

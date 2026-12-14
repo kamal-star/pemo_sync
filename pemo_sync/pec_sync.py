@@ -285,9 +285,23 @@ def _claim_values(txn, settings, currency):
     rate = flt(settings.vat_rate) or 5
     complete = all(r.get("pemo_category") and r.get("expense_account") for r in rows)
 
+    # Pemo's Project custom field ("PROJ-0074 - …", code PROJ-0074). Kept on
+    # every claim row whatever the claim's Expense Type, so the JV CREATION
+    # script carries it onto the Journal Entry lines. Until 2026-12-14 it was
+    # only kept for project expense types, and Designsmith's claims are
+    # "Other Expenses", so it never reached the claim.
+    notes = []
+    for r in rows:
+        if r.get("project") and frappe.db.get_value("Project", r["project"], "company") != settings.company:
+            notes.append(f"Pemo project {r['project']} belongs to another company, left off the claim")
+            r["project"] = None
+    unmatched = {r.get("pemo_project") for r in rows if r.get("pemo_project") and not r.get("project")}
+    if unmatched:
+        notes.append("Pemo project not found in ERPNext: " + ", ".join(sorted(unmatched)))
+
     expense_type = settings.pec_expense_type or "Other Expenses"
     project = next((r.get("project") for r in rows if r.get("project")), None)
-    header = {}
+    header = {"project": project} if project else {}
     if expense_type in PROJECT_EXPENSE_TYPES:
         if project:
             pm, category = frappe.db.get_value(
@@ -298,9 +312,9 @@ def _claim_values(txn, settings, currency):
             # The PEC requires Project, Project Manager and Project Category for project
             # expense types. Without them the claim could not even be saved.
             expense_type = "Other Expenses"
-            header = {}
+            header = {"project": project} if project else {}
 
-    details = [_detail_row(r, settings, rate, header.get("project")) for r in rows]
+    details = [_detail_row(r, settings, rate, r.get("project") or header.get("project")) for r in rows]
     categories = " | ".join(dict.fromkeys(r.get("pemo_category") for r in rows if r.get("pemo_category")))
     values = {
         "requested_by": _requester(first.get("spender"), settings),
@@ -322,7 +336,8 @@ def _claim_values(txn, settings, currency):
         "total_excl": flt(sum(d["amount_excl_of_vat"] for d in details), 2),
         **header,
     }
-    return values, complete, importer.pemo_amount(txn)[1]
+    amount_note = importer.pemo_amount(txn)[1]
+    return values, complete, "; ".join(n for n in [amount_note, *notes] if n) or None
 
 
 def _submit_claim(name):
