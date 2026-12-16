@@ -8,13 +8,20 @@ from frappe.model.document import Document
 
 class PemoSettings(Document):
     def validate(self):
-        for field in ("pemo_account", "input_vat_account", "default_cost_center"):
+        for field in ("pemo_account", "input_vat_account", "default_cost_center", "default_expense_account"):
             value = self.get(field)
             if not (value and self.company):
                 continue
             doctype = "Cost Center" if field == "default_cost_center" else "Account"
             if frappe.db.get_value(doctype, value, "company") != self.company:
                 frappe.throw(_("{0} does not belong to {1}.").format(value, self.company))
+
+        if self.get("sync_target") == "Journal Entry":
+            if self.get("je_workflow_state"):
+                from pemo_sync.posting import _target_workflow_state
+
+                _target_workflow_state(self)
+            return  # the Petty Expense Claim settings below don't apply
 
         if self.default_expense_claim_type and self.company and not frappe.db.exists(
             "Expense Claim Account",
@@ -41,10 +48,13 @@ class PemoSettings(Document):
 
     @frappe.whitelist()
     def sync_now(self):
-        """Run the Petty Expense Claim sync once, in the background."""
-        from pemo_sync.pec_sync import _check_settings, enqueue_sync
+        """Run the sync once (Journal Entries or Petty Expense Claims), in the background."""
+        if self.get("sync_target") == "Journal Entry":
+            from pemo_sync.je_sync import check_settings, enqueue_sync
+        else:
+            from pemo_sync.pec_sync import _check_settings as check_settings, enqueue_sync
 
-        _check_settings(self)
+        check_settings(self)
         enqueue_sync(user=frappe.session.user)
         return _("Sync started. This form updates when it finishes.")
 

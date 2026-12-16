@@ -19,11 +19,13 @@
   "vat_rate",
   "je_workflow_state",
   "section_pec_sync",
+  "sync_target",
   "auto_sync",
   "sync_from_date",
   "include_pemo_exported",
   "pec_expense_type",
   "default_expense_claim_type",
+  "default_expense_account",
   "column_break_pec",
   "default_requested_by",
   "default_vat_applicable",
@@ -127,8 +129,16 @@
   {
    "fieldname": "section_pec_sync",
    "fieldtype": "Section Break",
-   "label": "Automatic Sync to Petty Expense Claim",
-   "description": "Every 5 minutes, each Pemo transaction marked Ready for export (or exported in Pemo, if ticked below) becomes a Petty Expense Claim. Sync Now runs it immediately."
+   "label": "Automatic Sync",
+   "description": "Every 5 minutes, each Pemo transaction marked Ready for export becomes a Petty Expense Claim or a draft Journal Entry, per Sync To. Sync Now runs it immediately."
+  },
+  {
+   "fieldname": "sync_target",
+   "fieldtype": "Select",
+   "label": "Sync To",
+   "options": "Petty Expense Claim\nJournal Entry",
+   "default": "Petty Expense Claim",
+   "description": "Petty Expense Claim: one claim per Pemo transaction (Designsmith). Journal Entry: one draft Journal Entry per transaction, for accounts to review and submit."
   },
   {
    "default": "0",
@@ -148,7 +158,8 @@
    "description": "Also claim transactions exported with the Export button inside the Pemo app. Pemo marks those exported without ever offering them as Ready, so without this they never reach ERPNext.",
    "fieldname": "include_pemo_exported",
    "fieldtype": "Check",
-   "label": "Include Transactions Exported in Pemo"
+   "label": "Include Transactions Exported in Pemo",
+   "depends_on": "eval:doc.sync_target!='Journal Entry'"
   },
   {
    "default": "Other Expenses",
@@ -156,7 +167,8 @@
    "fieldname": "pec_expense_type",
    "fieldtype": "Select",
    "label": "Claim Expense Type",
-   "options": "Other Expenses\nProject Material\nProject Works"
+   "options": "Other Expenses\nProject Material\nProject Works",
+   "depends_on": "eval:doc.sync_target!='Journal Entry'"
   },
   {
    "description": "Row Expense Type when Pemo's category matches no claim type.",
@@ -164,7 +176,17 @@
    "fieldtype": "Link",
    "label": "Default Expense Claim Type",
    "options": "Expense Claim Type",
-   "mandatory_depends_on": "eval:doc.auto_sync"
+   "mandatory_depends_on": "eval:doc.auto_sync && doc.sync_target!='Journal Entry'",
+   "depends_on": "eval:doc.sync_target!='Journal Entry'"
+  },
+  {
+   "fieldname": "default_expense_account",
+   "fieldtype": "Link",
+   "label": "Default Expense Account",
+   "options": "Account",
+   "depends_on": "eval:doc.sync_target=='Journal Entry'",
+   "mandatory_depends_on": "eval:doc.sync_target=='Journal Entry'",
+   "description": "Used when Pemo sends no category (chart of accounts) for a transaction."
   },
   {
    "fieldname": "column_break_pec",
@@ -175,7 +197,8 @@
    "fieldname": "default_requested_by",
    "fieldtype": "Link",
    "label": "Fallback Requested By",
-   "options": "User"
+   "options": "User",
+   "depends_on": "eval:doc.sync_target!='Journal Entry'"
   },
   {
    "default": "No",
@@ -190,20 +213,23 @@
    "description": "Submit each claim as soon as it is created, with no approval. The workflow goes straight to Approved and the JV CREATION script posts the Journal Entry. Claims whose Pemo transaction has no category stay in Draft.",
    "fieldname": "pec_auto_submit",
    "fieldtype": "Check",
-   "label": "Auto Submit Claims"
+   "label": "Auto Submit Claims",
+   "depends_on": "eval:doc.sync_target!='Journal Entry'"
   },
   {
    "description": "Only for claims that are not auto-submitted. Leave blank for Draft, or give a draft state of the Petty Expense Claim workflow, e.g. Waiting for Accounts Approval.",
    "fieldname": "pec_workflow_state",
    "fieldtype": "Data",
-   "label": "Claim Workflow State"
+   "label": "Claim Workflow State",
+   "depends_on": "eval:doc.sync_target!='Journal Entry'"
   },
   {
    "default": "1",
    "description": "Card spend is already paid from the Pemo wallet, so the claim must not be paid again through a Payment Entry.",
    "fieldname": "mark_pec_paid",
    "fieldtype": "Check",
-   "label": "Mark Claims as Paid"
+   "label": "Mark Claims as Paid",
+   "depends_on": "eval:doc.sync_target!='Journal Entry'"
   },
   {
    "fieldname": "section_pec_status",
@@ -227,7 +253,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-11-03 16:00:00.000000",
+ "modified": "2026-12-16 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Pemo Sync",
  "name": "Pemo Settings",

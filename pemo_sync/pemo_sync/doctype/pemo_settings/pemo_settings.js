@@ -9,6 +9,9 @@ frappe.ui.form.on("Pemo Settings", {
 		frm.set_query("input_vat_account", () => ({
 			filters: { company: frm.doc.company, is_group: 0, account_type: "Tax" },
 		}));
+		frm.set_query("default_expense_account", () => ({
+			filters: { company: frm.doc.company, is_group: 0, root_type: "Expense" },
+		}));
 		frm.set_query("default_cost_center", () => ({
 			filters: { company: frm.doc.company, is_group: 0 },
 		}));

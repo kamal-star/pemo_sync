@@ -28,6 +28,18 @@ JOURNAL_ENTRY_FIELDS = {
             "print_hide": 1,
             "search_index": 1,
         },
+        {
+            # je_sync: receipts failed to download, retried on the next pass
+            "fieldname": "pemo_receipt_pending",
+            "label": "Pemo Receipt Pending",
+            "fieldtype": "Check",
+            "insert_after": "pemo_transaction_id",
+            "hidden": 1,
+            "read_only": 1,
+            "no_copy": 1,
+            "print_hide": 1,
+            "default": "0",
+        },
     ]
 }
 

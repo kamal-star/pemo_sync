@@ -39,7 +39,19 @@ def scheduled_sync():
     """Scheduler entry (every 15 min). Does nothing unless Auto Sync is on."""
     if not frappe.db.get_single_value("Pemo Settings", "auto_sync"):
         return
+    if is_journal_entry_target():
+        from pemo_sync import je_sync
+
+        je_sync.run_sync()
+        return
     run_sync()
+
+
+def is_journal_entry_target():
+    """Pemo Settings -> Sync To. Journal Entry sites never touch Petty Expense Claim."""
+    if not frappe.get_meta("Pemo Settings").has_field("sync_target"):
+        return False  # app updated but not migrated yet
+    return frappe.db.get_single_value("Pemo Settings", "sync_target") == "Journal Entry"
 
 
 def enqueue_sync(user=None):
