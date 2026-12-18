@@ -6,6 +6,8 @@
  "field_order": [
   "section_connection",
   "environment",
+  "client_id",
+  "client_secret",
   "api_key",
   "column_break_conn",
   "download_receipts",
@@ -52,10 +54,25 @@
    "reqd": 1
   },
   {
-   "description": "Issued from the Pemo app. Stored encrypted; never sent to the browser.",
+   "description": "From the API app created under Developers in the Pemo web app (starts with pac_). The app needs the transactions:read and accounting-export:update scopes.",
+   "fieldname": "client_id",
+   "fieldtype": "Data",
+   "label": "Client ID",
+   "length": 255
+  },
+  {
+   "description": "Starts with pcs_. Stored encrypted; never sent to the browser.",
+   "fieldname": "client_secret",
+   "fieldtype": "Password",
+   "label": "Client Secret",
+   "length": 255
+  },
+  {
+   "depends_on": "eval:!doc.client_id",
+   "description": "Older single-key access. Only used when no Client ID is set.",
    "fieldname": "api_key",
    "fieldtype": "Password",
-   "label": "API Key",
+   "label": "Legacy API Key",
    "length": 255
   },
   {
@@ -253,7 +270,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-16 12:00:00.000000",
+ "modified": "2026-12-18 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Pemo Sync",
  "name": "Pemo Settings",
